@@ -1,0 +1,227 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  STUDENT
+}
+
+enum AchievementCategory {
+  AKADEMIK
+  NONAKADEMIK
+  PENELITIAN
+  KOMPETISI
+  ORGANISASI
+  PELATIHAN
+  PENGABDIAN_MASYARAKAT
+}
+
+enum AchievementLevel {
+  LOKAL
+  REGIONAL
+  NASIONAL
+  INTERNASIONAL
+}
+
+enum AchievementStatus {
+  PENDING
+  VERIFIED
+  REJECTED
+}
+
+enum NotificationType {
+  VERIFIED
+  REJECTED
+  INFO
+}
+
+enum ActivityAction {
+  CREATE
+  UPDATE
+  DELETE
+  VERIFY
+  REJECT
+}
+
+model User {
+  id           String   @id @default(cuid())
+  name         String
+  email        String   @unique
+  passwordHash String
+  role         Role     @default(STUDENT)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  studentProfile       StudentProfile?
+  verifiedAchievements Achievement[]  @relation("VerifiedByAdmin")
+  notifications        Notification[]
+  bookmarks            Bookmark[]
+  activityLogs         ActivityLog[]
+}
+
+model StudyProgram {
+  id     String @id @default(cuid())
+  code   String @unique
+  nameId String
+  nameEn String
+
+  students StudentProfile[]
+}
+
+model StudentProfile {
+  id             String   @id @default(cuid())
+  userId         String   @unique
+  nim            String   @unique
+  studyProgramId String
+  faculty        String   @default("Fakultas Sains dan Teknologi")
+  bio            String?  @db.Text
+  phone          String?
+  avatarPath     String?
+  portfolioSlug  String   @unique
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  user          User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  studyProgram  StudyProgram   @relation(fields: [studyProgramId], references: [id])
+  achievements    Achievement[]
+  organizations   Organization[]
+  trainings       Training[]
+  otherActivities OtherActivity[]
+  bookmarkedBy    Bookmark[]
+
+  @@index([studyProgramId])
+}
+
+model Achievement {
+  id              String              @id @default(cuid())
+  studentId       String
+  title           String
+  category        AchievementCategory
+  level           AchievementLevel
+  organizer       String
+  eventDate       DateTime
+  year            Int
+  rank            String?
+  description     String?             @db.Text
+  certificatePath String?
+  certificateName String?
+  photoPath       String?
+  status          AchievementStatus   @default(PENDING)
+  adminNote       String?             @db.Text
+  verifiedById    String?
+  verifiedAt      DateTime?
+  createdAt       DateTime            @default(now())
+  updatedAt       DateTime            @updatedAt
+
+  student       StudentProfile @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  verifiedBy    User?          @relation("VerifiedByAdmin", fields: [verifiedById], references: [id], onDelete: SetNull)
+  notifications Notification[]
+
+  @@index([studentId])
+  @@index([category])
+  @@index([year])
+  @@index([status])
+  @@index([verifiedById])
+}
+
+model Organization {
+  id              String   @id @default(cuid())
+  studentId       String
+  name            String
+  role            String
+  period          String
+  description     String?  @db.Text
+  certificatePath String?
+  certificateName String?
+  createdAt       DateTime @default(now())
+
+  student StudentProfile @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@index([studentId])
+}
+
+model OtherActivity {
+  id              String   @id @default(cuid())
+  studentId       String
+  title           String
+  role            String
+  organizer       String
+  eventDate       DateTime
+  description     String?  @db.Text
+  certificatePath String?
+  certificateName String?
+  createdAt       DateTime @default(now())
+
+  student StudentProfile @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@index([studentId])
+}
+
+model Training {
+  id              String   @id @default(cuid())
+  studentId       String
+  title           String
+  organizer       String
+  eventDate       DateTime
+  certificatePath String?
+  certificateName String?
+  createdAt       DateTime @default(now())
+
+  student StudentProfile @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@index([studentId])
+}
+
+model Notification {
+  id                   String           @id @default(cuid())
+  userId               String
+  title                String
+  message              String           @db.Text
+  type                 NotificationType @default(INFO)
+  isRead               Boolean          @default(false)
+  relatedAchievementId String?
+  createdAt            DateTime         @default(now())
+
+  user               User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  relatedAchievement Achievement? @relation(fields: [relatedAchievementId], references: [id], onDelete: SetNull)
+
+  @@index([userId])
+  @@index([isRead])
+  @@index([relatedAchievementId])
+}
+
+model Bookmark {
+  id               String   @id @default(cuid())
+  userId           String
+  studentProfileId String
+  createdAt        DateTime @default(now())
+
+  user           User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  studentProfile StudentProfile @relation(fields: [studentProfileId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, studentProfileId])
+  @@index([userId])
+  @@index([studentProfileId])
+}
+
+model ActivityLog {
+  id          String         @id @default(cuid())
+  userId      String
+  action      ActivityAction
+  entityType  String
+  entityId    String
+  description String         @db.Text
+  createdAt   DateTime       @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([entityType, entityId])
+  @@index([createdAt])
+}
