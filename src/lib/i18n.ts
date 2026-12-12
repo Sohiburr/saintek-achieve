@@ -45,7 +45,19 @@ export function translate(
 
 export function getFileUrl(relativePath: string | null | undefined): string | null {
   if (!relativePath) return null;
-  const cleaned = relativePath
+  const trimmed = relativePath.trim();
+  if (!trimmed) return null;
+
+  // Support full external URLs (e.g. Vercel Blob https://...) and already-resolved public paths
+  if (
+    /^https?:\/\//i.test(trimmed) ||
+    trimmed.startsWith("/demo-assets/") ||
+    trimmed.startsWith("/api/files/")
+  ) {
+    return trimmed;
+  }
+
+  const cleaned = trimmed
     .replace(/\\/g, "/")
     .replace(/^\/+/, "")
     .replace(/^storage\/uploads\//, "");

@@ -21,7 +21,7 @@ export function FilePreviewModal({
   const { t } = useLanguage();
   if (!fileUrl) return null;
 
-  const isPdf = fileUrl.toLowerCase().endsWith(".pdf");
+  const isPdf = fileUrl.toLowerCase().split("?")[0].endsWith(".pdf");
 
   return (
     <Modal

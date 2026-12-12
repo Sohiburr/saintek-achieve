@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
+import { del, put } from "@vercel/blob";
 
 export type UploadFolder = "profiles" | "certificates" | "docs";
 
@@ -14,6 +15,11 @@ export class FileValidationError extends Error {
 }
 
 export const UPLOAD_ROOT = path.resolve(process.cwd(), "storage", "uploads");
+export const DEMO_ASSETS_ROOT = path.resolve(
+  process.cwd(),
+  "public",
+  "demo-assets"
+);
 
 const MAX_SIZE_BYTES: Record<UploadFolder, number> = {
   profiles: 5 * 1024 * 1024, // 5 MB
@@ -72,16 +78,26 @@ function normalizeExtension(filename: string): string {
   return ext === ".jpeg" ? ".jpg" : ext;
 }
 
+function isRemoteUrl(input: string): boolean {
+  return /^https?:\/\//i.test(input.trim());
+}
+
+function hasVercelBlobToken(): boolean {
+  return Boolean(process.env.BLOB_READ_WRITE_TOKEN?.trim());
+}
+
 export interface SavedFileResult {
-  relativePath: string; // e.g. "storage/uploads/certificates/<uuid>.pdf"
+  relativePath: string; // Local: "storage/uploads/<folder>/<uuid>.ext" | Vercel Blob: "https://..."
   originalName: string;
   mimeType: string;
   size: number;
 }
 
 /**
- * Validates extension, MIME type, size limit, and magic bytes, then saves to
- * storage/uploads/<folder>/<uuid><ext>.
+ * Validates extension, MIME type, size limit, and magic bytes.
+ * Hybrid storage:
+ * - When BLOB_READ_WRITE_TOKEN is configured (Vercel): uploads to Vercel Blob (public).
+ * - Otherwise (localhost): saves locally to storage/uploads/<folder>/<uuid><ext>.
  */
 export async function saveUploadedFile(
   file: File,
@@ -129,6 +145,25 @@ export async function saveUploadedFile(
     );
   }
 
+  const safeFilename = `${crypto.randomUUID()}${matchedSpec.ext}`;
+  const safeOriginalName = rawName.replace(/[^\w.\- ()]/g, "_").slice(0, 180);
+
+  // Hybrid Mode 1: Vercel Blob (production / serverless)
+  if (hasVercelBlobToken()) {
+    const blob = await put(`${folder}/${safeFilename}`, buffer, {
+      access: "public",
+      contentType: matchedSpec.mimes[0],
+    });
+
+    return {
+      relativePath: blob.url,
+      originalName: safeOriginalName,
+      mimeType: mime,
+      size: buffer.length,
+    };
+  }
+
+  // Hybrid Mode 2: Local filesystem (localhost)
   const targetDir = path.resolve(UPLOAD_ROOT, folder);
   if (!targetDir.startsWith(UPLOAD_ROOT + path.sep)) {
     throw new FileValidationError("Folder tujuan tidak valid.");
@@ -136,15 +171,12 @@ export async function saveUploadedFile(
 
   await fs.mkdir(targetDir, { recursive: true });
 
-  const safeFilename = `${crypto.randomUUID()}${matchedSpec.ext}`;
   const absolutePath = path.resolve(targetDir, safeFilename);
   if (!absolutePath.startsWith(targetDir + path.sep)) {
     throw new FileValidationError("Path file tujuan tidak aman.");
   }
 
   await fs.writeFile(absolutePath, buffer);
-
-  const safeOriginalName = rawName.replace(/[^\w.\- ()]/g, "_").slice(0, 180);
 
   return {
     relativePath: `storage/uploads/${folder}/${safeFilename}`,
@@ -154,34 +186,31 @@ export async function saveUploadedFile(
   };
 }
 
-/**
- * Resolves a stored relative path (or segments under storage/uploads) safely
- * inside UPLOAD_ROOT, preventing any path traversal.
- */
-export function resolveSafeUploadPath(inputPath: string): string | null {
+function resolveInsideRoot(rootDir: string, inputPath: string): string | null {
   if (!inputPath || inputPath.includes("\0")) {
     return null;
   }
 
-  // Normalize slashes and strip optional "storage/uploads/" prefix
   let normalized = inputPath.replace(/\\/g, "/").replace(/^\/+/, "");
   if (normalized.startsWith("storage/uploads/")) {
     normalized = normalized.slice("storage/uploads/".length);
+  } else if (normalized.startsWith("demo-assets/")) {
+    normalized = normalized.slice("demo-assets/".length);
   }
 
-  // Reject empty, traversal segments, or hidden files like .gitkeep
   const segments = normalized.split("/").filter(Boolean);
   if (
     segments.length < 2 ||
     segments.some(
-      (seg) => seg === "." || seg === ".." || seg.startsWith(".") || seg.includes(":")
+      (seg) =>
+        seg === "." || seg === ".." || seg.startsWith(".") || seg.includes(":")
     )
   ) {
     return null;
   }
 
-  const resolved = path.resolve(UPLOAD_ROOT, ...segments);
-  if (!resolved.startsWith(UPLOAD_ROOT + path.sep)) {
+  const resolved = path.resolve(rootDir, ...segments);
+  if (!resolved.startsWith(rootDir + path.sep)) {
     return null;
   }
 
@@ -189,13 +218,45 @@ export function resolveSafeUploadPath(inputPath: string): string | null {
 }
 
 /**
- * Safely deletes a physical file inside storage/uploads. Never throws on missing files.
+ * Resolves a stored relative path safely inside storage/uploads.
+ */
+export function resolveSafeUploadPath(inputPath: string): string | null {
+  return resolveInsideRoot(UPLOAD_ROOT, inputPath);
+}
+
+/**
+ * Resolves a demo asset fallback path safely inside public/demo-assets.
+ */
+export function resolveSafeDemoAssetPath(inputPath: string): string | null {
+  return resolveInsideRoot(DEMO_ASSETS_ROOT, inputPath);
+}
+
+/**
+ * Safely deletes a stored file (Vercel Blob URL or local storage/uploads file).
+ * Never deletes static public/demo-assets files and never throws on missing files.
  */
 export async function deleteStoredFile(
-  relativePath: string | null | undefined
+  storedPath: string | null | undefined
 ): Promise<void> {
-  if (!relativePath) return;
-  const resolved = resolveSafeUploadPath(relativePath);
+  if (!storedPath) return;
+
+  // Remote Vercel Blob URL
+  if (isRemoteUrl(storedPath)) {
+    if (!hasVercelBlobToken()) return;
+    try {
+      await del(storedPath);
+    } catch (error) {
+      console.error("Failed to delete Vercel Blob:", storedPath, error);
+    }
+    return;
+  }
+
+  // Never delete bundled static demo assets
+  if (storedPath.startsWith("/demo-assets/") || storedPath.startsWith("demo-assets/")) {
+    return;
+  }
+
+  const resolved = resolveSafeUploadPath(storedPath);
   if (!resolved) return;
 
   try {
