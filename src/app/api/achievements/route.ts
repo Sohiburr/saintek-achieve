@@ -19,6 +19,7 @@ import {
 } from "@/lib/api-utils";
 
 export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
 
 const createAchievementSchema = z.object({
   title: z.string().trim().min(3, "Judul prestasi minimal 3 karakter").max(250),
