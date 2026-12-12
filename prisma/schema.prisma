@@ -84,6 +84,7 @@ model StudentProfile {
   phone          String?
   avatarPath     String?
   portfolioSlug  String   @unique
+  applauseCount  Int      @default(0)
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
 

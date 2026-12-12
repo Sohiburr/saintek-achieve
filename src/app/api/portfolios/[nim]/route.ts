@@ -41,6 +41,7 @@ export async function GET(
         // Intentionally omit `phone` for public portfolio privacy
         avatarPath: true,
         portfolioSlug: true,
+        applauseCount: true,
         createdAt: true,
         updatedAt: true,
         user: {

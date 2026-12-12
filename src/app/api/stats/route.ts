@@ -1,10 +1,12 @@
-import { NextResponse } from "next/server";
+import { NextResponse, type NextRequest } from "next/server";
 import { AchievementStatus } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { handleApiError } from "@/lib/api-utils";
 
-export async function GET() {
+export async function GET(request: NextRequest) {
   try {
+    const yearParam = request.nextUrl.searchParams.get("year")?.trim() || "";
+
     const [
       totalStudents,
       totalAchievements,
@@ -60,6 +62,50 @@ export async function GET() {
       }),
     ]);
 
+    const currentYear = new Date().getFullYear();
+    const availableYears =
+      byYearAllRaw.length > 0
+        ? [...byYearAllRaw].map((item) => item.year).sort((a, b) => b - a)
+        : [currentYear];
+
+    const parsedYear = Number.parseInt(yearParam, 10);
+    const selectedYear =
+      Number.isFinite(parsedYear) && parsedYear >= 2000 && parsedYear <= 2100
+        ? parsedYear
+        : availableYears[0];
+
+    const yearStart = new Date(Date.UTC(selectedYear, 0, 1, 0, 0, 0, 0));
+    const yearEnd = new Date(Date.UTC(selectedYear + 1, 0, 1, 0, 0, 0, 0));
+
+    const achievementsInYear = await prisma.achievement.findMany({
+      where: {
+        eventDate: {
+          gte: yearStart,
+          lt: yearEnd,
+        },
+      },
+      select: {
+        eventDate: true,
+        status: true,
+      },
+    });
+
+    const monthlyTotals = Array.from({ length: 12 }, (_, idx) => ({
+      month: idx + 1,
+      total: 0,
+      verified: 0,
+    }));
+
+    for (const ach of achievementsInYear) {
+      const mIndex = ach.eventDate.getUTCMonth();
+      if (mIndex >= 0 && mIndex < 12) {
+        monthlyTotals[mIndex].total += 1;
+        if (ach.status === AchievementStatus.VERIFIED) {
+          monthlyTotals[mIndex].verified += 1;
+        }
+      }
+    }
+
     const byCategory = byCategoryRaw.map((item) => ({
       category: item.category,
       count: item._count.id,
@@ -98,6 +144,9 @@ export async function GET() {
         },
         byCategory,
         byYear,
+        byMonth: monthlyTotals,
+        selectedYear,
+        availableYears,
         byStudyProgram,
       },
       { status: 200 }

@@ -43,6 +43,7 @@ interface PortfolioItem {
   bio: string | null;
   avatarPath: string | null;
   portfolioSlug: string;
+  applauseCount: number;
   user: { id: string; name: string; email: string };
   studyProgram: StudyProgram;
   verifiedAchievementCount: number;
@@ -528,6 +529,32 @@ function HomePageContent() {
                             <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
                             <span className="font-mono">
                               {item.verifiedAchievementCount}
+                            </span>
+                          </Badge>
+                          <Badge
+                            variant="outline"
+                            title={t("portfolio.applauseCountLabel", {
+                              count: item.applauseCount ?? 0,
+                            })}
+                          >
+                            <svg
+                              xmlns="http://www.w3.org/2000/svg"
+                              viewBox="0 0 24 24"
+                              fill="none"
+                              stroke="currentColor"
+                              strokeWidth="1.75"
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                              className="h-3 w-3 text-[#71717A]"
+                              aria-hidden="true"
+                            >
+                              <path d="M11 4.5 13 2l1.5 2.5" />
+                              <path d="M7.8 14.2 5.2 11.6a1.5 1.5 0 0 1 2.1-2.1l2.4 2.4" />
+                              <path d="M9.7 11.9 7.6 9.8a1.5 1.5 0 0 1 2.1-2.1l3.1 3.1" />
+                              <path d="m12.8 10.8-1.5-1.5a1.5 1.5 0 0 1 2.1-2.1l4.3 4.3a5.5 5.5 0 0 1-7.8 7.8l-3.9-3.9a1.5 1.5 0 0 1 2.1-2.1l1.2 1.2" />
+                            </svg>
+                            <span className="font-mono">
+                              {item.applauseCount ?? 0}
                             </span>
                           </Badge>
                         </div>

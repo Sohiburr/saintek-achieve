@@ -49,7 +49,7 @@ export async function POST(request: Request) {
 
     if (!user || !user.studentProfile || user.studentProfile.nim !== nim) {
       return NextResponse.json(
-        { error: "Email kampus dan NIM mahasiswa tidak cocok atau tidak ditemukan" },
+        { error: "Email dan NIM mahasiswa tidak cocok atau tidak ditemukan" },
         { status: 400 }
       );
     }

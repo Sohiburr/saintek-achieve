@@ -77,6 +77,7 @@ export async function GET(request: NextRequest) {
       bio: p.bio,
       avatarPath: p.avatarPath,
       portfolioSlug: p.portfolioSlug,
+      applauseCount: p.applauseCount,
       user: p.user,
       studyProgram: p.studyProgram,
       verifiedAchievementCount: p.achievements.length,

@@ -14,7 +14,9 @@ import {
   YAxis,
 } from "recharts";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Select } from "@/components/ui/input";
 import { useLanguage } from "@/components/providers/language-provider";
+import { cn } from "@/lib/utils";
 
 interface StatsResponse {
   summary: {
@@ -26,20 +28,44 @@ interface StatsResponse {
   };
   byCategory: Array<{ category: string; count: number }>;
   byYear: Array<{ year: string; total: number; verified: number }>;
+  byMonth: Array<{ month: number; total: number; verified: number }>;
+  selectedYear: number;
+  availableYears: number[];
 }
 
 export function AdminStatsTab() {
   const { t } = useLanguage();
   const [data, setData] = React.useState<StatsResponse | null>(null);
   const [loading, setLoading] = React.useState(true);
+  const [trendMode, setTrendMode] = React.useState<"yearly" | "monthly">(
+    "yearly"
+  );
+  const [selectedYear, setSelectedYear] = React.useState<number | null>(null);
 
   React.useEffect(() => {
-    fetch("/api/stats", { cache: "no-store" })
+    let cancelled = false;
+    const url = selectedYear
+      ? `/api/stats?year=${selectedYear}`
+      : "/api/stats";
+
+    fetch(url, { cache: "no-store" })
       .then((r) => r.json())
-      .then((json) => setData(json))
+      .then((json: StatsResponse) => {
+        if (cancelled) return;
+        setData(json);
+        if (selectedYear === null && typeof json.selectedYear === "number") {
+          setSelectedYear(json.selectedYear);
+        }
+      })
       .catch(() => {})
-      .finally(() => setLoading(false));
-  }, []);
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedYear]);
 
   if (loading || !data) {
     return (
@@ -77,9 +103,25 @@ export function AdminStatsTab() {
     count: item.count,
   }));
 
+  const activeYear = selectedYear ?? data.selectedYear;
+  const monthlyChartData = (data.byMonth ?? []).map((item) => ({
+    label: t(`admin.stats.months.m${item.month}`),
+    total: item.total,
+    verified: item.verified,
+  }));
+
+  const yearlyChartData = (data.byYear ?? []).map((item) => ({
+    label: item.year,
+    total: item.total,
+    verified: item.verified,
+  }));
+
+  const trendChartData =
+    trendMode === "monthly" ? monthlyChartData : yearlyChartData;
+
   return (
     <div className="space-y-6">
-      {/* Flat Monochrome KPI Cards (no giant icons) */}
+      {/* Flat Monochrome KPI Cards */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
         {kpis.map((kpi) => (
           <div
@@ -153,21 +195,71 @@ export function AdminStatsTab() {
         </Card>
 
         <Card className="min-w-0">
-          <CardHeader className="border-b border-zinc-100 pb-3">
+          <CardHeader className="flex flex-col gap-2.5 border-b border-zinc-100 pb-3 sm:flex-row sm:items-center sm:justify-between">
             <CardTitle className="text-sm">
-              {t("admin.stats.chartYearly")}
+              {trendMode === "monthly"
+                ? t("admin.stats.chartMonthly", { year: activeYear })
+                : t("admin.stats.chartYearly")}
             </CardTitle>
+
+            <div className="flex flex-wrap items-center gap-2">
+              {trendMode === "monthly" && (
+                <Select
+                  value={String(activeYear)}
+                  onChange={(e) => setSelectedYear(Number(e.target.value))}
+                  aria-label={t("admin.stats.selectYear")}
+                  className="h-7 w-24 px-2 py-0.5 font-mono text-xs"
+                >
+                  {(data.availableYears ?? [activeYear]).map((yr) => (
+                    <option key={yr} value={String(yr)}>
+                      {yr}
+                    </option>
+                  ))}
+                </Select>
+              )}
+
+              <div
+                className="inline-flex items-center rounded-md border border-zinc-200 bg-[#FAFAFA] p-0.5 text-[11px] font-medium"
+                role="group"
+                aria-label={t("admin.stats.chartYearly")}
+              >
+                <button
+                  type="button"
+                  onClick={() => setTrendMode("yearly")}
+                  className={cn(
+                    "rounded px-2.5 py-1 transition-colors cursor-pointer",
+                    trendMode === "yearly"
+                      ? "bg-[#18181B] text-white"
+                      : "text-[#71717A] hover:text-[#09090B]"
+                  )}
+                >
+                  {t("admin.stats.modeYearly")}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setTrendMode("monthly")}
+                  className={cn(
+                    "rounded px-2.5 py-1 transition-colors cursor-pointer",
+                    trendMode === "monthly"
+                      ? "bg-[#18181B] text-white"
+                      : "text-[#71717A] hover:text-[#09090B]"
+                  )}
+                >
+                  {t("admin.stats.modeMonthly")}
+                </button>
+              </div>
+            </div>
           </CardHeader>
           <CardContent className="pt-4">
             <div className="h-72 w-full min-w-0">
               <ResponsiveContainer width="100%" height="100%" minWidth={0}>
                 <AreaChart
-                  data={data.byYear}
+                  data={trendChartData}
                   margin={{ top: 8, right: 16, left: -12, bottom: 8 }}
                 >
                   <CartesianGrid strokeDasharray="3 3" stroke="#F4F4F5" />
                   <XAxis
-                    dataKey="year"
+                    dataKey="label"
                     tick={{ fontSize: 11, fill: "#71717A" }}
                     axisLine={{ stroke: "#E4E4E7" }}
                     tickLine={false}

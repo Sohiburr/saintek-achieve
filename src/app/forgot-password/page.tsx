@@ -85,7 +85,7 @@ export default function ForgotPasswordPage() {
                 htmlFor="forgot-email"
                 className="text-xs font-medium text-[#09090B]"
               >
-                {t("auth.campusEmail")}
+                {t("auth.email")}
               </label>
               <Input
                 id="forgot-email"

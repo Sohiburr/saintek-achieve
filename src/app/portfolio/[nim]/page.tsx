@@ -31,6 +31,7 @@ interface PortfolioDetail {
   bio: string | null;
   avatarPath: string | null;
   portfolioSlug: string;
+  applauseCount: number;
   isBookmarked: boolean;
   user: { id: string; name: string; email: string };
   studyProgram: { id: string; code: string; nameId: string; nameEn: string };
@@ -77,6 +78,35 @@ interface PortfolioDetail {
   }>;
 }
 
+function ClapIcon({
+  className,
+  filled = false,
+}: {
+  className?: string;
+  filled?: boolean;
+}) {
+  return (
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      viewBox="0 0 24 24"
+      fill={filled ? "currentColor" : "none"}
+      stroke="currentColor"
+      strokeWidth="1.75"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+      aria-hidden="true"
+    >
+      <path d="M11 4.5 13 2l1.5 2.5" />
+      <path d="M5 9.5 3.5 7.5" />
+      <path d="M19 9.5 20.5 7.5" />
+      <path d="M7.8 14.2 5.2 11.6a1.5 1.5 0 0 1 2.1-2.1l2.4 2.4" />
+      <path d="M9.7 11.9 7.6 9.8a1.5 1.5 0 0 1 2.1-2.1l3.1 3.1" />
+      <path d="m12.8 10.8-1.5-1.5a1.5 1.5 0 0 1 2.1-2.1l4.3 4.3a5.5 5.5 0 0 1-7.8 7.8l-3.9-3.9a1.5 1.5 0 0 1 2.1-2.1l1.2 1.2" />
+    </svg>
+  );
+}
+
 export default function PortfolioDetailPage() {
   const params = useParams<{ nim: string }>();
   const { locale, t } = useLanguage();
@@ -95,6 +125,19 @@ export default function PortfolioDetailPage() {
     title: string;
     url: string;
   } | null>(null);
+  const [applaused, setApplaused] = React.useState(false);
+  const [applausePop, setApplausePop] = React.useState(false);
+  const [applauseBusy, setApplauseBusy] = React.useState(false);
+
+  React.useEffect(() => {
+    if (!portfolio?.nim) return;
+    try {
+      const stored = window.localStorage.getItem(`applaused_${portfolio.nim}`);
+      setApplaused(stored === "true");
+    } catch {
+      setApplaused(false);
+    }
+  }, [portfolio?.nim]);
 
   React.useEffect(() => {
     if (!params?.nim) return;
@@ -174,6 +217,104 @@ export default function PortfolioDetailPage() {
       );
     } catch {
       toast.error(t("common.errorGeneric"));
+    }
+  };
+
+  const handleApplause = async () => {
+    if (!portfolio || applauseBusy) return;
+    if (user && user.id === portfolio.user.id) {
+      toast.info(t("portfolio.applauseSelfBlocked"));
+      return;
+    }
+
+    const action: "add" | "remove" = applaused ? "remove" : "add";
+    const prevApplaused = applaused;
+    const prevCount = portfolio.applauseCount ?? 0;
+    const nextApplaused = action === "add";
+    const optimisticCount = nextApplaused
+      ? prevCount + 1
+      : Math.max(0, prevCount - 1);
+
+    setApplauseBusy(true);
+    setApplaused(nextApplaused);
+    setPortfolio((prev) =>
+      prev ? { ...prev, applauseCount: optimisticCount } : prev
+    );
+
+    if (nextApplaused) {
+      setApplausePop(true);
+      window.setTimeout(() => setApplausePop(false), 220);
+    }
+
+    try {
+      window.localStorage.setItem(
+        `applaused_${portfolio.nim}`,
+        String(nextApplaused)
+      );
+    } catch {
+      // ignore storage quota errors
+    }
+
+    try {
+      const res = await fetch(
+        `/api/portfolios/${encodeURIComponent(portfolio.nim)}/applause`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action }),
+        }
+      );
+      const json = await res.json();
+      if (!res.ok) {
+        // Rollback optimistic update
+        setApplaused(prevApplaused);
+        setPortfolio((prev) =>
+          prev ? { ...prev, applauseCount: prevCount } : prev
+        );
+        try {
+          window.localStorage.setItem(
+            `applaused_${portfolio.nim}`,
+            String(prevApplaused)
+          );
+        } catch {
+          // ignore
+        }
+        toast.error(json.error || t("common.errorGeneric"));
+        return;
+      }
+
+      if (typeof json.applauseCount === "number") {
+        setPortfolio((prev) =>
+          prev ? { ...prev, applauseCount: json.applauseCount } : prev
+        );
+      }
+      if (typeof json.applaused === "boolean") {
+        setApplaused(json.applaused);
+        try {
+          window.localStorage.setItem(
+            `applaused_${portfolio.nim}`,
+            String(json.applaused)
+          );
+        } catch {
+          // ignore
+        }
+      }
+    } catch {
+      setApplaused(prevApplaused);
+      setPortfolio((prev) =>
+        prev ? { ...prev, applauseCount: prevCount } : prev
+      );
+      try {
+        window.localStorage.setItem(
+          `applaused_${portfolio.nim}`,
+          String(prevApplaused)
+        );
+      } catch {
+        // ignore
+      }
+      toast.error(t("common.errorGeneric"));
+    } finally {
+      setApplauseBusy(false);
     }
   };
 
@@ -290,7 +431,52 @@ export default function PortfolioDetailPage() {
             </div>
 
             {/* Action Buttons (no-print) */}
-            <div className="no-print flex flex-col gap-2 border-t border-zinc-200 pt-4">
+            <div className="no-print print:hidden flex flex-col gap-2 border-t border-zinc-200 pt-4">
+              {!(user && user.id === portfolio.user.id) && (
+                <button
+                  type="button"
+                  onClick={handleApplause}
+                  disabled={applauseBusy}
+                  aria-pressed={applaused}
+                  title={
+                    applaused
+                      ? t("portfolio.applauseRemove")
+                      : t("portfolio.applauseAdd")
+                  }
+                  className={cn(
+                    "inline-flex h-9 w-full items-center justify-between rounded-md border px-3.5 text-sm font-medium transition-colors cursor-pointer disabled:opacity-60",
+                    applaused
+                      ? "border-[#18181B] bg-[#18181B] text-white hover:bg-[#27272A]"
+                      : "border-zinc-200 bg-white text-[#09090B] hover:border-zinc-400 hover:bg-[#FAFAFA]"
+                  )}
+                >
+                  <span className="inline-flex items-center gap-2">
+                    <ClapIcon
+                      filled={applaused}
+                      className={cn(
+                        "h-4 w-4 transition-transform duration-200",
+                        applausePop && "scale-125"
+                      )}
+                    />
+                    <span>
+                      {applaused
+                        ? t("portfolio.applauseRemove")
+                        : t("portfolio.applauseAdd")}
+                    </span>
+                  </span>
+                  <span
+                    className={cn(
+                      "rounded-full border px-2 py-0.5 font-mono text-xs transition-transform duration-200",
+                      applaused
+                        ? "border-zinc-700 bg-zinc-800 text-white"
+                        : "border-zinc-200 bg-[#FAFAFA] text-[#09090B]",
+                      applausePop && "scale-110"
+                    )}
+                  >
+                    {portfolio.applauseCount ?? 0}
+                  </span>
+                </button>
+              )}
               <Button
                 className="w-full justify-start"
                 onClick={() => window.print()}
