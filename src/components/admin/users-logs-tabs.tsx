@@ -8,6 +8,10 @@ import { Input, Select } from "@/components/ui/input";
 import { useLanguage } from "@/components/providers/language-provider";
 import { useAuth } from "@/components/providers/auth-provider";
 import { useToast } from "@/components/providers/toast-provider";
+import {
+  localizeActivityDescription,
+  localizeEntityType,
+} from "@/lib/i18n-helpers";
 
 interface AdminLogRow {
   id: string;
@@ -71,10 +75,12 @@ export function AdminLogsTab() {
                     {log.user.name}
                   </span>
                   <span className="font-mono text-xs text-[#71717A]">
-                    · {log.entityType}
+                    · {localizeEntityType(log.entityType, locale)}
                   </span>
                 </div>
-                <p className="text-sm text-[#09090B]">{log.description}</p>
+                <p className="text-sm text-[#09090B]">
+                  {localizeActivityDescription(log.description, locale)}
+                </p>
               </div>
               <span className="shrink-0 font-mono text-[11px] text-[#71717A]">
                 {new Date(log.createdAt).toLocaleString(

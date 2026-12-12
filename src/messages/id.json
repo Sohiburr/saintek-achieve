@@ -110,6 +110,7 @@
     "tabAchievements": "Prestasi Terverifikasi",
     "tabRanking": "Ranking Mahasiswa Berprestasi",
     "verifiedCount": "{count} Prestasi Terverifikasi",
+    "verifiedCountSingular": "{count} Prestasi Terverifikasi",
     "viewPortfolio": "Lihat Portofolio",
     "rankingTitle": "Peringkat Mahasiswa Berprestasi FST",
     "rankingSubtitle": "Berdasarkan jumlah prestasi terverifikasi tertinggi.",
@@ -206,6 +207,7 @@
     },
     "profile": {
       "title": "Informasi Profil Mahasiswa",
+      "faculty": "Fakultas",
       "avatarLabel": "Foto Profil (JPG/PNG, maks 5 MB)",
       "bio": "Bio Singkat",
       "bioPlaceholder": "Ceritakan minat akademik, riset, dan keahlian Anda...",

@@ -12,6 +12,12 @@ import { useLanguage } from "@/components/providers/language-provider";
 import { useAuth } from "@/components/providers/auth-provider";
 import { useToast } from "@/components/providers/toast-provider";
 import { getFileUrl } from "@/lib/i18n";
+import {
+  localizeActivityDescription,
+  localizeEntityType,
+  localizeFaculty,
+  localizeNotification,
+} from "@/lib/i18n-helpers";
 import { cn } from "@/lib/utils";
 import { AchievementsTab } from "@/components/dashboard/achievements-tab";
 import {
@@ -336,23 +342,50 @@ export function StudentDashboardClient() {
                     onChange={(e) => setName(e.target.value)}
                   />
                 </div>
-                {user?.studentProfile && (
-                  <div className="space-y-1.5">
-                    <label className="text-xs font-medium text-[#09090B]">
-                      {t("auth.nim")}
-                    </label>
-                    <Input
-                      required
-                      className="font-mono"
-                      value={nim}
-                      onChange={(e) => setNim(e.target.value)}
-                    />
-                  </div>
-                )}
+                <div className="space-y-1.5">
+                  <label className="text-xs font-medium text-[#09090B]">
+                    {t("auth.email")}
+                  </label>
+                  <Input
+                    type="email"
+                    value={user?.email ?? ""}
+                    disabled
+                    readOnly
+                    className="bg-[#FAFAFA] font-mono text-[#71717A]"
+                  />
+                </div>
               </div>
 
               {user?.studentProfile && (
                 <>
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    <div className="space-y-1.5">
+                      <label className="text-xs font-medium text-[#09090B]">
+                        {t("auth.nim")}
+                      </label>
+                      <Input
+                        required
+                        className="font-mono"
+                        value={nim}
+                        onChange={(e) => setNim(e.target.value)}
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <label className="text-xs font-medium text-[#09090B]">
+                        {t("dashboard.profile.faculty")}
+                      </label>
+                      <Input
+                        value={localizeFaculty(
+                          user.studentProfile.faculty,
+                          locale
+                        )}
+                        disabled
+                        readOnly
+                        className="bg-[#FAFAFA] text-[#71717A]"
+                      />
+                    </div>
+                  </div>
+
                   <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                     <div className="space-y-1.5">
                       <label className="text-xs font-medium text-[#09090B]">
@@ -446,9 +479,11 @@ export function StudentDashboardClient() {
                   <div className="mt-2.5">
                     <Badge variant="verified">
                       <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                      {t("home.verifiedCount", {
-                        count: b.studentProfile.verifiedAchievementCount,
-                      })}
+                      {b.studentProfile.verifiedAchievementCount === 1
+                        ? t("home.verifiedCountSingular", { count: 1 })
+                        : t("home.verifiedCount", {
+                            count: b.studentProfile.verifiedAchievementCount,
+                          })}
                     </Badge>
                   </div>
                   <div className="mt-4 flex gap-2 border-t border-zinc-100 pt-3">
@@ -496,35 +531,42 @@ export function StudentDashboardClient() {
             </div>
           ) : (
             <div className="divide-y divide-zinc-200 rounded-lg border border-zinc-200 bg-white">
-              {notifications.map((n) => (
-                <div
-                  key={n.id}
-                  className={cn(
-                    "flex items-start justify-between gap-4 p-4",
-                    !n.isRead && "bg-[#FAFAFA]"
-                  )}
-                >
-                  <div className="space-y-1">
-                    <div className="flex items-center gap-2">
-                      {!n.isRead && (
-                        <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />
-                      )}
-                      <h3 className="text-sm font-medium text-[#09090B]">
-                        {n.title}
-                      </h3>
-                    </div>
-                    <p className="text-xs leading-relaxed text-[#71717A]">
-                      {n.message}
-                    </p>
-                  </div>
-                  <span className="shrink-0 font-mono text-[11px] text-[#71717A]">
-                    {new Date(n.createdAt).toLocaleDateString(
-                      locale === "en" ? "en-US" : "id-ID",
-                      { day: "numeric", month: "short", year: "numeric" }
+              {notifications.map((n) => {
+                const localized = localizeNotification(
+                  n.title,
+                  n.message,
+                  locale
+                );
+                return (
+                  <div
+                    key={n.id}
+                    className={cn(
+                      "flex items-start justify-between gap-4 p-4",
+                      !n.isRead && "bg-[#FAFAFA]"
                     )}
-                  </span>
-                </div>
-              ))}
+                  >
+                    <div className="space-y-1">
+                      <div className="flex items-center gap-2">
+                        {!n.isRead && (
+                          <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />
+                        )}
+                        <h3 className="text-sm font-medium text-[#09090B]">
+                          {localized.title}
+                        </h3>
+                      </div>
+                      <p className="text-xs leading-relaxed text-[#71717A]">
+                        {localized.message}
+                      </p>
+                    </div>
+                    <span className="shrink-0 font-mono text-[11px] text-[#71717A]">
+                      {new Date(n.createdAt).toLocaleDateString(
+                        locale === "en" ? "en-US" : "id-ID",
+                        { day: "numeric", month: "short", year: "numeric" }
+                      )}
+                    </span>
+                  </div>
+                );
+              })}
             </div>
           )}
         </div>
@@ -560,10 +602,12 @@ export function StudentDashboardClient() {
                         {t(`actionsLog.${log.action}`)}
                       </Badge>
                       <span className="font-mono text-xs text-[#71717A]">
-                        {log.entityType}
+                        {localizeEntityType(log.entityType, locale)}
                       </span>
                     </div>
-                    <p className="text-sm text-[#09090B]">{log.description}</p>
+                    <p className="text-sm text-[#09090B]">
+                      {localizeActivityDescription(log.description, locale)}
+                    </p>
                   </div>
                   <span className="shrink-0 font-mono text-[11px] text-[#71717A]">
                     {new Date(log.createdAt).toLocaleString(

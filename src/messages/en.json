@@ -110,6 +110,7 @@
     "tabAchievements": "Verified Achievements",
     "tabRanking": "Top Achieving Students",
     "verifiedCount": "{count} Verified Achievements",
+    "verifiedCountSingular": "{count} Verified Achievement",
     "viewPortfolio": "View Portfolio",
     "rankingTitle": "FST Top Achieving Students Ranking",
     "rankingSubtitle": "Ranked by total verified achievements.",
@@ -206,6 +207,7 @@
     },
     "profile": {
       "title": "Student Profile Information",
+      "faculty": "Faculty",
       "avatarLabel": "Profile Photo (JPG/PNG, max 5 MB)",
       "bio": "Short Bio",
       "bioPlaceholder": "Describe your academic interests, research, and skills...",

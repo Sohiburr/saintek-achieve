@@ -10,6 +10,7 @@ import { FilePreviewModal } from "@/components/ui/file-preview-modal";
 import { useLanguage } from "@/components/providers/language-provider";
 import { useToast } from "@/components/providers/toast-provider";
 import { getFileUrl } from "@/lib/i18n";
+import { localizeOrganizationRole } from "@/lib/i18n-helpers";
 
 function getLocalTodayStr(): string {
   const now = new Date();
@@ -41,7 +42,7 @@ interface OrganizationItem {
 }
 
 export function OrganizationsTab() {
-  const { t } = useLanguage();
+  const { locale, t } = useLanguage();
   const toast = useToast();
   const [items, setItems] = React.useState<OrganizationItem[]>([]);
   const [loading, setLoading] = React.useState(true);
@@ -201,7 +202,7 @@ export function OrganizationsTab() {
                         {item.name}
                       </h3>
                       <p className="text-xs font-medium text-[#71717A]">
-                        {item.role}
+                        {localizeOrganizationRole(item.role, locale)}
                       </p>
                     </div>
                     <Badge variant="outline" className="font-mono">

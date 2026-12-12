@@ -568,9 +568,11 @@ function HomePageContent() {
 
                       <div className="mt-4 flex items-center justify-between border-t border-zinc-100 pt-3">
                         <span className="text-[11px] text-[#71717A]">
-                          {t("home.verifiedCount", {
-                            count: item.verifiedAchievementCount,
-                          })}
+                          {item.verifiedAchievementCount === 1
+                            ? t("home.verifiedCountSingular", { count: 1 })
+                            : t("home.verifiedCount", {
+                                count: item.verifiedAchievementCount,
+                              })}
                         </span>
                         <Link
                           href={`/portfolio/${item.nim}`}

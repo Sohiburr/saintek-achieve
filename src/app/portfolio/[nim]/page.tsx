@@ -22,6 +22,10 @@ import { useLanguage } from "@/components/providers/language-provider";
 import { useAuth } from "@/components/providers/auth-provider";
 import { useToast } from "@/components/providers/toast-provider";
 import { getFileUrl } from "@/lib/i18n";
+import {
+  localizeFaculty,
+  localizeOrganizationRole,
+} from "@/lib/i18n-helpers";
 import { cn } from "@/lib/utils";
 
 interface PortfolioDetail {
@@ -404,7 +408,9 @@ export default function PortfolioDetailPage() {
                   ? portfolio.studyProgram.nameEn
                   : portfolio.studyProgram.nameId}
               </p>
-              <p className="text-xs text-[#71717A]">{portfolio.faculty}</p>
+              <p className="text-xs text-[#71717A]">
+                {localizeFaculty(portfolio.faculty, locale)}
+              </p>
             </div>
 
             {portfolio.bio && (
@@ -424,9 +430,11 @@ export default function PortfolioDetailPage() {
             <div className="flex items-center gap-2">
               <Badge variant="verified">
                 <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                {t("home.verifiedCount", {
-                  count: portfolio.achievements.length,
-                })}
+                {portfolio.achievements.length === 1
+                  ? t("home.verifiedCountSingular", { count: 1 })
+                  : t("home.verifiedCount", {
+                      count: portfolio.achievements.length,
+                    })}
               </Badge>
             </div>
 
@@ -638,7 +646,8 @@ export default function PortfolioDetailPage() {
                           {org.period}
                         </p>
                         <h3 className="mt-1 text-sm font-semibold text-[#09090B]">
-                          {org.role} — {org.name}
+                          {localizeOrganizationRole(org.role, locale)} —{" "}
+                          {org.name}
                         </h3>
                         {org.description && (
                           <p className="mt-1 text-xs leading-relaxed text-[#71717A]">
